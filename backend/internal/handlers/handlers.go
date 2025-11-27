@@ -33,9 +33,65 @@ func (h *Handler) HealthCheck(c echo.Context) error {
 
 // Recurring Items
 func (h *Handler) CreateRecurringItem(c echo.Context) error {
-	var item models.RecurringItem
-	if err := c.Bind(&item); err != nil {
+	// Struct temporário para receber o JSON com datas como string
+	// Usar interface{} para amount para aceitar string ou número
+	var request struct {
+		Name        string      `json:"name"`
+		Amount      interface{} `json:"amount"` // Pode ser string ou float64
+		Type        string      `json:"type"`
+		Category    string      `json:"category"`
+		Frequency   string      `json:"frequency"`
+		DayOfMonth  *int        `json:"day_of_month"`
+		StartDate   string      `json:"start_date"`
+		EndDate     *string     `json:"end_date"`
+	}
+
+	if err := c.Bind(&request); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	}
+
+	// Converter amount para float64
+	var amount float64
+	switch v := request.Amount.(type) {
+	case float64:
+		amount = v
+	case string:
+		parsed, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid amount format"})
+		}
+		amount = parsed
+	case int:
+		amount = float64(v)
+	default:
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid amount type"})
+	}
+
+	// Parse das datas
+	startDate, err := time.Parse("2006-01-02", request.StartDate)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid start_date format. Use YYYY-MM-DD"})
+	}
+
+	var endDate *time.Time
+	if request.EndDate != nil && *request.EndDate != "" {
+		parsed, err := time.Parse("2006-01-02", *request.EndDate)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid end_date format. Use YYYY-MM-DD"})
+		}
+		endDate = &parsed
+	}
+
+	// Criar o modelo
+	item := models.RecurringItem{
+		Name:       request.Name,
+		Amount:     amount,
+		Type:       request.Type,
+		Category:   request.Category,
+		Frequency:  request.Frequency,
+		DayOfMonth: request.DayOfMonth,
+		StartDate:  startDate,
+		EndDate:    endDate,
 	}
 
 	userID := c.Get("user_id").(int)
@@ -73,12 +129,68 @@ func (h *Handler) UpdateRecurringItem(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid ID"})
 	}
 
-	var item models.RecurringItem
-	if err := c.Bind(&item); err != nil {
+	// Struct temporário para receber o JSON com datas como string
+	// Usar interface{} para amount para aceitar string ou número
+	var request struct {
+		Name        string      `json:"name"`
+		Amount      interface{} `json:"amount"` // Pode ser string ou float64
+		Type        string      `json:"type"`
+		Category    string      `json:"category"`
+		Frequency   string      `json:"frequency"`
+		DayOfMonth  *int        `json:"day_of_month"`
+		StartDate   string      `json:"start_date"`
+		EndDate     *string     `json:"end_date"`
+	}
+
+	if err := c.Bind(&request); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
 
-	item.ID = id
+	// Converter amount para float64
+	var amount float64
+	switch v := request.Amount.(type) {
+	case float64:
+		amount = v
+	case string:
+		parsed, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid amount format"})
+		}
+		amount = parsed
+	case int:
+		amount = float64(v)
+	default:
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid amount type"})
+	}
+
+	// Parse das datas
+	startDate, err := time.Parse("2006-01-02", request.StartDate)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid start_date format. Use YYYY-MM-DD"})
+	}
+
+	var endDate *time.Time
+	if request.EndDate != nil && *request.EndDate != "" {
+		parsed, err := time.Parse("2006-01-02", *request.EndDate)
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid end_date format. Use YYYY-MM-DD"})
+		}
+		endDate = &parsed
+	}
+
+	// Criar o modelo
+	item := models.RecurringItem{
+		ID:         id,
+		Name:       request.Name,
+		Amount:     amount,
+		Type:       request.Type,
+		Category:   request.Category,
+		Frequency:  request.Frequency,
+		DayOfMonth: request.DayOfMonth,
+		StartDate:  startDate,
+		EndDate:    endDate,
+	}
+
 	item.UserID = c.Get("user_id").(int)
 
 	if err := h.services.UpdateRecurringItem(&item); err != nil {
@@ -159,9 +271,36 @@ func (h *Handler) GetForecastSummary(c echo.Context) error {
 
 // Transactions
 func (h *Handler) CreateTransaction(c echo.Context) error {
-	var transaction models.Transaction
-	if err := c.Bind(&transaction); err != nil {
+	// Struct temporário para receber o JSON com data como string
+	var request struct {
+		Name            string  `json:"name"`
+		Amount          float64 `json:"amount"`
+		Type            string  `json:"type"`
+		Category        string  `json:"category"`
+		Date            string  `json:"date"`
+		Notes           string  `json:"notes"`
+		RecurringItemID *int    `json:"recurring_item_id"`
+	}
+
+	if err := c.Bind(&request); err != nil {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+	}
+
+	// Parse da data
+	date, err := time.Parse("2006-01-02", request.Date)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid date format. Use YYYY-MM-DD"})
+	}
+
+	// Criar o modelo
+	transaction := models.Transaction{
+		Name:            request.Name,
+		Amount:          request.Amount,
+		Type:            request.Type,
+		Category:        request.Category,
+		Date:            date,
+		Notes:           request.Notes,
+		RecurringItemID: request.RecurringItemID,
 	}
 
 	userID := c.Get("user_id").(int)

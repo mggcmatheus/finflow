@@ -219,7 +219,11 @@ export default function RecurringItems() {
                 <input
                   type="number"
                   step="0.01"
-                  {...register('amount', { required: 'Valor é obrigatório', min: 0.01 })}
+                  {...register('amount', { 
+                    required: 'Valor é obrigatório', 
+                    min: 0.01,
+                    valueAsNumber: true 
+                  })}
                   className="input"
                   placeholder="0.00"
                 />
